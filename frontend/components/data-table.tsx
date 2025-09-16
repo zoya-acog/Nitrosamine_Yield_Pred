@@ -863,6 +863,8 @@ export function DataTable({ data, resultType = 'default' }: DataTableProps) {
         headerTooltip: "Drag to resize column",
         cellClass: 'custom-cell',
         headerClass: 'custom-header',
+        autoHeight: true, // 👈 makes row height expand for this cell
+        wrapText: true,   // 👈 ensures text wraps inside cell
       }
 
       // Handle special header formatting for comparison operators
@@ -912,6 +914,7 @@ export function DataTable({ data, resultType = 'default' }: DataTableProps) {
     floatingFilter: true,
     suppressAutoSize: true, // Preserve manual resizing
     cellClass: 'custom-cell',
+    wrapText: true, // needed for autoHeight
   }
 
   const onGridReady = (params: GridReadyEvent) => {
@@ -947,7 +950,7 @@ export function DataTable({ data, resultType = 'default' }: DataTableProps) {
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-2">
         <div className="text-sm text-gray-600">
-          Displaying {processedData.length} molecules
+          Displaying results for {processedData.length} molecules
           {resultType === 'rule-based' && (
             <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-md text-xs">
               Knowledge-based Model
@@ -1007,7 +1010,7 @@ export function DataTable({ data, resultType = 'default' }: DataTableProps) {
           domLayout="normal"
           animateRows={true}
           rowSelection="multiple"
-          rowHeight={200}
+          // rowHeight={200}
           headerHeight={48}
           suppressMovableColumns={false}
           onFirstDataRendered={(params) => {

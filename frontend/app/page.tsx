@@ -486,7 +486,7 @@
 //         // For single SMILES, create a temporary CSV-like data
 //         let csvData = ""
 //         if (selectedModel === "rule-based") {
-//           csvData = "Name,SMILES,pKa at 25 °C\n" + `${singleName},${singleSmiles},${singlePka}`
+//           csvData = "Name,SMILES,pKa_25\n" + `${singleName},${singleSmiles},${singlePka}`
 //         } else {
 //           csvData = "Name,SMILES\n" + `${singleName},${singleSmiles}`
 //         }
@@ -909,7 +909,8 @@ export default function ChemicalPipelinePage() {
         // For single SMILES, create a temporary CSV-like data
         let csvData = ""
         if (selectedModel === "rule-based") {
-          csvData = "Name,SMILES,pKa at 25 °C\n" + `"${singleName}","${singleSmiles}","${singlePka}"`
+          // csvData = "Name,SMILES,pKa at 25 °C\n" + `"${singleName}","${singleSmiles}","${singlePka}"`
+          csvData = "Name,SMILES,pKa_25\n" + `"${singleName}","${singleSmiles}","${singlePka}"`
         } else {
           csvData = "Name,SMILES\n" + `"${singleName}","${singleSmiles}"`
         }
@@ -1052,9 +1053,9 @@ export default function ChemicalPipelinePage() {
                             <Info className="h-3 w-3" />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent side="bottom" className="w-64 p-2 text-center">
-                          <p><b>Knowledge based approach:</b> rules are designed from experimental outcomes gives likelihood score of nitrosamination for given Nitrogen center</p>
-                          <p><b>GAT model:</b> Graph Attention Network based ML model trained over experimental data</p>
+                        <TooltipContent side="bottom" className="w-70 p-2 text-center">
+                          <p><b>Knowledge based approach:</b> A cheminformatics-based method that assigns scores to predefined rules, with the final score determining the likelihood of a nitrogen atom being nitrosatable.</p>
+                          <p><b>GAT model:</b> This model uses a Graph Attention Network (GAT) to predict whether nitrogen atoms in a molecule (given as SMILES input) are nitrosatable. It outputs node-level predictions with confidence scores for each nitrogen.</p>
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
@@ -1165,7 +1166,7 @@ export default function ChemicalPipelinePage() {
           <div className="lg:col-span-3">
             <Card className="h-fit">
               <CardHeader>
-                <CardTitle>Results</CardTitle>
+                {/* <CardTitle>Results</CardTitle> */}
               </CardHeader>
               <CardContent className="min-h-[600px]">
                 {results && Array.isArray(results) && results.length > 0 ? (

@@ -18,6 +18,10 @@ stop: ## Stop the running Docker container
 clean: ## Remove the stopped Docker container
     docker rm $(CONTAINER_NAME)
 
+# Show container logs
+show-logs: ## Show logs of the running Docker container
+	docker logs -f $(CONTAINER_NAME)    
+
 # Show help
 help: ## Show this help message
     @grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'

@@ -35,7 +35,7 @@ const HtmlCellRenderer = (params: ICellRendererParams) => {
           <img 
             src={imgSrc} 
             alt="Molecule Structure" 
-            style={{ maxHeight: '180px', maxWidth: '100%' }} 
+            style={{ maxHeight: '70px', maxWidth: '60%', alignItems: 'center', marginLeft: 'auto' }} 
             onError={() => console.error(`Failed to load image for ${colDef?.field}`)}
           />
         </div>

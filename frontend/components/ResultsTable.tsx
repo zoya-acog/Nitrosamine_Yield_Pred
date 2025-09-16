@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
@@ -70,7 +68,7 @@ function HtmlCellRenderer(params: ICellRendererParams) {
 
   // Handle Base64 SVG images
   if (typeof value === 'string' && value.startsWith('data:image/svg+xml;base64,')) {
-    return <img src={value} alt="Structure" style={{ maxWidth: '100px', maxHeight: '100px' }} />;
+    return <img src={value} alt="Structure" style={{ maxWidth: '70px', maxHeight: '50px' }} />;
   }
 
   // Handle other HTML content or plain text
