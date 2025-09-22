@@ -1,4 +1,3 @@
-
 import argparse
 import os
 import sys
@@ -9,14 +8,7 @@ from GAT.inference import predict_and_visualize
 # Add current directory to sys.path
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
 
-from rule_based.process_csv import process_csv
-from rule_based.identify_nitrogen import identify_nitrogen_centers
-from rule_based.nitrosation_reaction import run_nitrosation
-from rule_based.denitrosation import run_denitrosation
-from rule_based.rule_based_logic import apply_rule_based_logic
-from rule_based.visualize_nitrogen import visualize_nitrogen_centers
-from rule_based.visualize_nitrosamine import visualize_nitrosamine_products
-from rule_based.visualize_atom_id import visualize_denitrosated_atoms
+from rule_based.rule_based import process_rule_based
 
 # Set up logging
 logging.basicConfig(
@@ -61,148 +53,246 @@ def validate_input_file(input_file, model_type):
         sys.exit(1)
     return True
 
-def run_pipeline(input_file, output_dir, steps, visualize):
-    """Run the specified steps of the rule-based pipeline."""
+def visualize_nitrogen_centers(csv_path, output_dir):
+    """Generate molecular structure images with highlighted nitrogen atoms."""
+    try:
+        import pandas as pd
+        from rdkit import Chem
+        from rdkit.Chem import Draw
+        from rdkit.Chem.Draw import rdMolDraw2D
+        import os
+        
+        logger.info(f"Reading processed data from {csv_path}")
+        df = pd.read_csv(csv_path)
+        
+        # Create subdirectory for nitrogen visualizations
+        nitrogen_viz_dir = os.path.join(output_dir, "nitrogen_centers")
+        os.makedirs(nitrogen_viz_dir, exist_ok=True)
+        
+        successful_viz = 0
+        for idx, row in df.iterrows():
+            try:
+                name = row.get("Name", f"compound_{idx}")
+                smi = row.get("SMILES")
+                nitrogen_indices = row.get("Nitrogen_Index", "")
+                
+                if pd.isna(smi) or not str(smi).strip():
+                    logger.warning(f"Skipping {name}: Invalid SMILES")
+                    continue
+                    
+                mol = Chem.MolFromSmiles(str(smi))
+                if mol is None:
+                    logger.warning(f"Skipping {name}: Could not parse SMILES")
+                    continue
+                
+                # Parse nitrogen indices
+                highlight_atoms = []
+                if pd.notna(nitrogen_indices) and str(nitrogen_indices).strip():
+                    try:
+                        indices = [int(float(x.strip())) for x in str(nitrogen_indices).split(',') if x.strip()]
+                        highlight_atoms = [i for i in indices if 0 <= i < mol.GetNumAtoms()]
+                    except:
+                        logger.warning(f"Could not parse nitrogen indices for {name}")
+                
+                # Generate image with highlighted atoms
+                if highlight_atoms:
+                    img = Draw.MolToImage(mol, highlightAtoms=highlight_atoms, size=(400, 400))
+                else:
+                    img = Draw.MolToImage(mol, size=(400, 400))
+                
+                # Clean filename
+                safe_name = "".join(c for c in str(name) if c.isalnum() or c in (' ', '-', '_')).rstrip()
+                filename = f"nitrogen_{safe_name}_{idx}.png"
+                filepath = os.path.join(nitrogen_viz_dir, filename)
+                
+                img.save(filepath)
+                successful_viz += 1
+                
+            except Exception as e:
+                logger.warning(f"Error visualizing compound {idx} ({name}): {e}")
+                continue
+        
+        logger.info(f"Generated {successful_viz} nitrogen center visualizations in {nitrogen_viz_dir}")
+        
+    except Exception as e:
+        logger.error(f"Error in nitrogen center visualization: {e}")
+        raise
+
+def visualize_nitrosamine_products(csv_path, output_dir):
+    """Generate visualizations of potential nitrosamine products."""
+    try:
+        import pandas as pd
+        from rdkit import Chem
+        from rdkit.Chem import Draw
+        import os
+        
+        logger.info("Generating nitrosamine product visualizations...")
+        df = pd.read_csv(csv_path)
+        
+        # Create subdirectory
+        nitrosamine_viz_dir = os.path.join(output_dir, "nitrosamine_products")
+        os.makedirs(nitrosamine_viz_dir, exist_ok=True)
+        
+        successful_viz = 0
+        for idx, row in df.iterrows():
+            try:
+                name = row.get("Name", f"compound_{idx}")
+                smi = row.get("SMILES")
+                likelihood = row.get("Likelihood", "Unknown")
+                
+                if pd.isna(smi) or not str(smi).strip():
+                    continue
+                    
+                mol = Chem.MolFromSmiles(str(smi))
+                if mol is None:
+                    continue
+                
+                # Create image with likelihood information
+                img = Draw.MolToImage(mol, size=(400, 400))
+                
+                # Clean filename and include likelihood
+                safe_name = "".join(c for c in str(name) if c.isalnum() or c in (' ', '-', '_')).rstrip()
+                filename = f"nitrosamine_{safe_name}_{likelihood}_{idx}.png"
+                filepath = os.path.join(nitrosamine_viz_dir, filename)
+                
+                img.save(filepath)
+                successful_viz += 1
+                
+            except Exception as e:
+                logger.warning(f"Error visualizing nitrosamine for compound {idx}: {e}")
+                continue
+        
+        logger.info(f"Generated {successful_viz} nitrosamine product visualizations in {nitrosamine_viz_dir}")
+        
+    except Exception as e:
+        logger.error(f"Error in nitrosamine product visualization: {e}")
+        raise
+
+def visualize_denitrosated_atoms(csv_path, output_dir):
+    """Generate visualizations highlighting atoms involved in denitrosation."""
+    try:
+        import pandas as pd
+        from rdkit import Chem
+        from rdkit.Chem import Draw
+        import os
+        
+        logger.info("Generating denitrosated atom visualizations...")
+        df = pd.read_csv(csv_path)
+        
+        # Create subdirectory
+        denitros_viz_dir = os.path.join(output_dir, "denitrosated_atoms")
+        os.makedirs(denitros_viz_dir, exist_ok=True)
+        
+        successful_viz = 0
+        for idx, row in df.iterrows():
+            try:
+                name = row.get("Name", f"compound_{idx}")
+                smi = row.get("SMILES")
+                
+                if pd.isna(smi) or not str(smi).strip():
+                    continue
+                    
+                mol = Chem.MolFromSmiles(str(smi))
+                if mol is None:
+                    continue
+                
+                # Highlight reactive centers based on various nitrogen indices
+                highlight_atoms = []
+                
+                # Collect all nitrogen-related indices
+                for col in ["Secondary_Nitrogen_Index", "Tertiary_Nitrogen_Index"]:
+                    indices_str = row.get(col, "")
+                    if pd.notna(indices_str) and str(indices_str).strip():
+                        try:
+                            indices = [int(float(x.strip())) for x in str(indices_str).split(',') if x.strip()]
+                            highlight_atoms.extend([i for i in indices if 0 <= i < mol.GetNumAtoms()])
+                        except:
+                            continue
+                
+                # Generate image
+                if highlight_atoms:
+                    # Remove duplicates
+                    highlight_atoms = list(set(highlight_atoms))
+                    img = Draw.MolToImage(mol, highlightAtoms=highlight_atoms, size=(400, 400))
+                else:
+                    img = Draw.MolToImage(mol, size=(400, 400))
+                
+                # Clean filename
+                safe_name = "".join(c for c in str(name) if c.isalnum() or c in (' ', '-', '_')).rstrip()
+                filename = f"denitrosated_{safe_name}_{idx}.png"
+                filepath = os.path.join(denitros_viz_dir, filename)
+                
+                img.save(filepath)
+                successful_viz += 1
+                
+            except Exception as e:
+                logger.warning(f"Error visualizing denitrosated atoms for compound {idx}: {e}")
+                continue
+        
+        logger.info(f"Generated {successful_viz} denitrosated atom visualizations in {denitros_viz_dir}")
+        
+    except Exception as e:
+        logger.error(f"Error in denitrosated atom visualization: {e}")
+        raise
+
+def run_pipeline(input_file, output_dir, visualize):
+    """Run the rule-based pipeline."""
     output_path = setup_output_dir(output_dir)
     logger.info(f"Starting pipeline with input: {input_file}, output_dir: {output_dir}")
 
-    # Define default output file names
-    processed_csv = output_path / "processed_nitro_data.csv"
-    nitrogen_csv = output_path / "nitrogens_with_atom_ids.csv"
-    nitrosated_csv = output_path / "nitrosated_products.csv"
-    denitrosated_csv = output_path / "denitrosated_products.csv"
-    final_csv = output_path / "new_with_atom_id.csv"
+    # Define default output file name
+    final_csv = output_path / "rule_based_predictions.csv"
 
-    # Step 1: Process CSV
-    if "all" in steps or "process_csv" in steps:
-        logger.info("-" * 50)
-        logger.info("Running Step 1: Process CSV")
-        try:
-            process_csv(input_file, processed_csv)
-            logger.info(f"Processed CSV saved to {processed_csv}")
-        except Exception as e:
-            logger.error(f"Error in process_csv: {e}")
-            sys.exit(1)
+    # Apply Rule-Based Logic (all steps are now handled internally)
+    logger.info("-" * 50)
+    logger.info("Running Rule-Based Logic")
+    try:
+        process_rule_based(input_file, str(final_csv))
+        logger.info(f"Final output CSV saved to {final_csv}")
+    except Exception as e:
+        logger.error(f"Error in rule_based_logic: {e}")
+        sys.exit(1)
 
-    # Step 2: Identify Nitrogen Centers
-    if "all" in steps or "identify_nitrogen" in steps:
-        if not processed_csv.exists():
-            logger.error(f"Required file {processed_csv} not found for identify_nitrogen")
-            sys.exit(1)
+    # Run visualization if requested
+    if visualize:
         logger.info("-" * 50)
-        logger.info("Running Step 2: Identify Nitrogen Centers")
+        logger.info("Generating visualizations...")
         try:
-            identify_nitrogen_centers(processed_csv, nitrogen_csv)
-            logger.info(f"Nitrogen centers CSV saved to {nitrogen_csv}")
-        except Exception as e:
-            logger.error(f"Error in identify_nitrogen: {e}")
-            sys.exit(1)
-
-    # Optional: Visualize Nitrogen Centers
-    if visualize and ("all" in steps or "identify_nitrogen" in steps):
-        logger.info("-" * 50)
-        logger.info("Visualizing Nitrogen Centers")
-        try:
-            visualize_nitrogen_centers(nitrogen_csv, output_path)
-            logger.info(f"Nitrogen center visualizations saved in {output_path}")
-        except Exception as e:
-            logger.error(f"Error in visualize_nitrogen: {e}")
-
-    # Step 3: Nitrosation Reaction
-    if "all" in steps or "nitrosation" in steps:
-        if not nitrogen_csv.exists():
-            logger.error(f"Required file {nitrogen_csv} not found for nitrosation")
-            sys.exit(1)
-        logger.info("-" * 50)
-        logger.info("Running Step 3: Nitrosation Reaction")
-        try:
-            run_nitrosation(nitrogen_csv, nitrosated_csv)
-            logger.info(f"Nitrosated products CSV saved to {nitrosated_csv}")
-        except Exception as e:
-            logger.error(f"Error in nitrosation: {e}")
-            sys.exit(1)
-
-    # Optional: Visualize Nitrosamine Products
-    if visualize and ("all" in steps or "nitrosation" in steps):
-        logger.info("-" * 50)
-        logger.info("Visualizing Nitrosamine Products")
-        try:
-            visualize_nitrosamine_products(nitrosated_csv, output_path)
-            logger.info(f"Nitrosamine visualizations saved in {output_path}")
-        except Exception as e:
-            logger.error(f"Error in visualize_nitrosamine: {e}")
-
-    # Step 4: Denitrosation Reaction
-    if "all" in steps or "denitrosation" in steps:
-        if not nitrosated_csv.exists():
-            logger.error(f"Required file {nitrosated_csv} not found for denitrosation")
-            sys.exit(1)
-        logger.info("-" * 50)
-        logger.info("Running Step 4: Denitrosation Reaction")
-        try:
-            run_denitrosation(nitrosated_csv, denitrosated_csv)
-            logger.info(f"Denitrosated products CSV saved to {denitrosated_csv}")
-        except Exception as e:
-            logger.error(f"Error in denitrosation: {e}")
-            sys.exit(1)
-
-    # Optional: Visualize Denitrosated Atoms
-    base64_svgs = []
-    if visualize and ("all" in steps or "denitrosation" in steps):
-        if not denitrosated_csv.exists():
-            logger.error(f"Required file {denitrosated_csv} not found for visualization")
-            sys.exit(1)
-        logger.info("-" * 50)
-        logger.info("Visualizing Denitrosated Atoms")
-        try:
-            base64_svgs = visualize_denitrosated_atoms(denitrosated_csv, output_path)
-            logger.info(f"Denitrosated atom visualizations saved in {output_path}")
-        except Exception as e:
-            logger.error(f"Error in visualize_denitrosated: {e}")
-            sys.exit(1)
-
-    # Step 5: Apply Rule-Based Logic
-    if "all" in steps or "rule_based" in steps:
-        if not denitrosated_csv.exists():
-            logger.error(f"Required file {denitrosated_csv} not found for rule_based")
-            sys.exit(1)
-        logger.info("-" * 50)
-        logger.info("Running Step 5: Rule-Based Logic")
-        try:
-            output_df = apply_rule_based_logic(denitrosated_csv, final_csv)
-            logger.info(f"Final output CSV saved to {final_csv}")
+            # Create visualization output directory
+            viz_output_dir = output_path / "visualizations"
+            viz_output_dir.mkdir(exist_ok=True)
             
-            # Add base64 SVGs to final CSV
-            if base64_svgs:
-                # Ensure base64_svgs length matches DataFrame
-                if len(base64_svgs) < len(output_df):
-                    base64_svgs.extend([None] * (len(output_df) - len(base64_svgs)))
-                elif len(base64_svgs) > len(output_df):
-                    base64_svgs = base64_svgs[:len(output_df)]
-                output_df['Base64_SVG'] = base64_svgs
-                output_df.to_csv(final_csv, index=False)
-                logger.info(f"Updated {final_csv} with Base64_SVG column")
+            logger.info("Visualizing nitrogen centers...")
+            visualize_nitrogen_centers(str(final_csv), str(viz_output_dir))
+            
+            logger.info("Visualizing nitrosamine products...")
+            visualize_nitrosamine_products(str(final_csv), str(viz_output_dir))
+
+            logger.info("Visualizing denitrosated atoms...")
+            visualize_denitrosated_atoms(str(final_csv), str(viz_output_dir))
+            
+            logger.info(f"Visualizations saved in {viz_output_dir}")
         except Exception as e:
-            logger.error(f"Error in rule_based_logic: {e}")
-            sys.exit(1)
+            logger.error(f"Error during visualization: {e}")
+            # Don't exit, the main CSV is still generated
 
     logger.info("Pipeline completed successfully!")
 
-def run_gat_predict(input_file, model_path, output_dir, save_html=False):
+def run_gat_predict(input_file, model_path, output_dir):
     """Run GAT prediction on input CSV."""
     output_path = setup_output_dir(output_dir)
-    csv_path = output_path / "gat_predictions.csv" if not save_html else None
+    csv_path = output_path / "gat_predictions.csv"
     logger.info(f"Running GAT prediction with input: {input_file}, model: {model_path}, output: {csv_path}")
     try:
-        predict_and_visualize(input_file, model_path, output_csv=csv_path)
-        logger.info(f"GAT prediction {'saved to' if not save_html else 'displayed'} successfully")
+        predict_and_visualize(input_file, model_path, output_csv=str(csv_path))
+        logger.info(f"GAT prediction saved to {csv_path} successfully")
     except Exception as e:
         logger.error(f"Error in GAT prediction: {e}")
         sys.exit(1)
 
 def main():
     parser = argparse.ArgumentParser(description="CLI for Rule-Based and GAT Chemical Pipeline")
-    subparsers = parser.add_subparsers(dest="command")
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
     # Rule-based pipeline parser
     rule_parser = subparsers.add_parser("rule", help="Run rule-based pipeline")
@@ -217,16 +307,9 @@ def main():
         help="Directory to save output files (default: data/)"
     )
     rule_parser.add_argument(
-        "-s", "--steps",
-        nargs="+",
-        choices=["all", "process_csv", "identify_nitrogen", "nitrosation", "denitrosation", "rule_based"],
-        default=["all"],
-        help="Pipeline steps to run (default: all)"
-    )
-    rule_parser.add_argument(
         "--visualize",
         action="store_true",
-        help="Generate visualizations for applicable steps"
+        help="Generate visualizations for the rule-based pipeline results"
     )
 
     # GAT prediction parser
@@ -246,20 +329,15 @@ def main():
         default="data",
         help="Directory to save output files (default: data/)"
     )
-    gat_parser.add_argument(
-        "--save-html",
-        action="store_true",
-        help="Save predictions as HTML file (deprecated, use for compatibility)"
-    )
-
+    
     args = parser.parse_args()
 
     if args.command == "rule":
         validate_input_file(args.input, args.command)
-        run_pipeline(args.input, args.output_dir, args.steps, args.visualize)
+        run_pipeline(args.input, args.output_dir, args.visualize)
     elif args.command == "gat":
         validate_input_file(args.input, args.command)
-        run_gat_predict(args.input, args.model, args.output_dir, args.save_html)
+        run_gat_predict(args.input, args.model, args.output_dir)
     else:
         parser.print_help()
 

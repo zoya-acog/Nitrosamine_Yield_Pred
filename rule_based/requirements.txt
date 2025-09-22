@@ -1,4 +1,3 @@
 pandas
 rdkit
 matplotlib
-seaborn
