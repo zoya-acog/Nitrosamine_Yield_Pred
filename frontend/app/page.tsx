@@ -305,10 +305,21 @@ export default function ChemicalPipelinePage() {
                             <Info className="h-3 w-3" />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent side="bottom" className="w-70 p-2 text-center">
-                          <p><b>Knowledge based approach:</b> A cheminformatics-based method that assigns scores to predefined rules, with the final score determining the likelihood of a nitrogen atom being nitrosatable.</p>
-                          <p><b>GAT model:</b> This model uses a Graph Attention Network (GAT) to predict whether nitrogen atoms in a molecule (given as SMILES input) are nitrosatable. It outputs node-level predictions with confidence scores for each nitrogen.</p>
-                        </TooltipContent>
+                        <TooltipContent
+  side="bottom"
+  className="w-78 ml-8 max-w-xs p-3 text-center ">
+  <p>
+    <b>Knowledge based approach:</b> A cheminformatics-based method that assigns
+    scores to predefined rules, with the final score determining the likelihood
+    of a nitrogen atom being nitrosatable.
+  </p>
+  <p className="mt-2">
+    <b>GAT model:</b> This model uses a Graph Attention Network (GAT) to predict
+    whether nitrogen atoms in a molecule (given as SMILES input) are nitrosatable.
+    It outputs node-level predictions with confidence scores for each nitrogen.
+  </p>
+</TooltipContent>
+
                       </Tooltip>
                     </TooltipProvider>
                   </div>
@@ -382,7 +393,7 @@ export default function ChemicalPipelinePage() {
                   </TabsContent>
 
                   <TabsContent value="file-upload" className="space-y-4">
-                    <FileUpload onFileUpload={handleFileUpload} selectedModel={selectedModel} />
+                    <FileUpload key={selectedModel} onFileUpload={handleFileUpload} selectedModel={selectedModel} />
                     {uploadedData && 'file' in uploadedData && (
                       <div className="text-sm text-green-600">✓ File uploaded: {uploadedData.file.name}</div>
                     )}

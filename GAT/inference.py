@@ -590,14 +590,27 @@ def predict_and_visualize(input_csv, model_path, output_csv=None, save_html_path
             for _, row in subdf.iterrows()
         ])
 
-    grouped_df = result_df.groupby(["Name", "SMILES", "Structure"]).apply(format_nitrogen_info).reset_index(name="Is N-nitrosatable?")
+    grouped_df = result_df.groupby(["Name", "SMILES", "Structure"]).apply(format_nitrogen_info).reset_index(name="Is Nitrostable?")
     
+    # Reorder and rename columns for final output
     final_df = grouped_df.rename(columns={
-        "Name": "name",
+        "Name": "Name",
         "SMILES": "SMILES",
-        "Structure": "structure",
-        "Is N-nitrosatable?": "is n nitrostable?"
+        "Structure": "Structure",
+        "Is Nitrostable?": "Is Nitrostable?"
     })
+    
+    # Ensure the desired order: Structure, Name, Ground Truth, Is Nitrostable?
+    # Ground Truth will be merged in the frontend, so we ensure its place here.
+    # We'll add a placeholder column for 'Ground Truth' which will be filled by the frontend.
+    desired_columns = ["Structure", "Name", "SMILES", "Ground Truth", "Is Nitrostable?"]
+    
+    # Add missing columns with empty string as default, then reorder
+    for col in desired_columns:
+        if col not in final_df.columns:
+            final_df[col] = ""
+            
+    final_df = final_df[desired_columns]
 
     if output_csv:
         if os.path.dirname(output_csv):

@@ -52,7 +52,7 @@ RUN chmod -R 755 /app/cli.py /app/GAT /app/rule_based
 RUN pnpm build
 
 # --- Expose the port for Next.js ---
-EXPOSE 3000
+#EXPOSE 3000
 
 # --- Start the Next.js app ---
 CMD ["pnpm", "start"]

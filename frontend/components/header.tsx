@@ -39,7 +39,7 @@ export default function Header() {
       </div>
       {/* Centered Content */}
       <div className="flex flex-col items-center">
-        <h1 className="text-2xl font-bold text-primary">Nitrosamine Yield Prediction</h1>
+        <h1 className="text-2xl font-bold text-primary">Nitrosamine Yield Prediction </h1>
         {/* <p className="text-l text-muted-foreground">
           Discover molecular analogs by intelligently exploring the chemical neighborhoods around input compounds
         </p> */}

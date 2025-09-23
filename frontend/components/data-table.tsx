@@ -1,3 +1,6 @@
+
+
+
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -20,6 +23,7 @@ ModuleRegistry.registerModules([AllCommunityModule])
 interface DataTableProps {
   data: any[]
   resultType?: 'rule-based' | 'gat'
+  hasGroundTruthColumn?: boolean
 }
 
 interface ImageModalProps {
@@ -63,32 +67,41 @@ function ImageModal({ isOpen, imageSrc, onClose }: ImageModalProps) {
   )
 }
 
-export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
+export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColumn = true }: DataTableProps) {
   const gridRef = useRef<AgGridReact>(null)
   const [gridApi, setGridApi] = useState<GridApi | null>(null)
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({})
   const [modalImage, setModalImage] = useState<string>("")
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const getColumnHeaderTransformations = (): { [key: string]: string } => {
-    if (resultType !== 'rule-based') return {}
-    
-    return {
-      'Sulfonamide': 'Sulfonamide (NH2)',
-      'Sulfonamides': 'Sulfonamide (NHR)',
-      'Secondary NH flanked by CO or SO2': 'Electron-deficient NH between CO/SO₂ groups',
-      'Wrong cleavage on tertiary amine (N–CH2–Ar intact)': 'Benzyl group attached to tertiary amine',
-      'Aromatic dialkyl tertiary amine': 'Aromatic ring bonded to tertiary amine (N-alkyl)',
-      'Tertiary nitrogen (at atom ID)': 'Tertiary nitrogen',
-      'Secondary nitrogen (at atom ID)': 'Secondary nitrogen',
-      'pKa_25': 'pKa at 25 °C',
-      'Base64 SVG': 'Structure',
-      'base64_svg': 'Structure',
-      'molecule_image_base64' : 'Structure',
-      'Tertiary_Amine_With_PKa_>_9.5': 'Tertiary Amine With pKa > 9.5',
-      'Secondary_Amine_With_PKa_>_9.5': 'Secondary Amine With pKa > 9.5',
-      'Ground Truth': 'Ground Truth', // Explicitly handle Ground Truth
+  const getColumnHeaderTransformations = (type: 'rule-based' | 'gat'): { [key: string]: string } => {
+    if (type === 'rule-based') {
+      return {
+        'Sulfonamide': 'Sulfonamide (NH2)',
+        'Sulfonamides': 'Sulfonamide (NHR)',
+        'Secondary NH flanked by CO or SO2': 'Electron-deficient NH between CO/SO₂ groups',
+        'Wrong cleavage on tertiary amine (N–CH2–Ar intact)': 'Benzyl group attached to tertiary amine',
+        'Aromatic dialkyl tertiary amine': 'Aromatic ring bonded to tertiary amine (N-alkyl)',
+        'Tertiary nitrogen (at atom ID)': 'Tertiary nitrogen',
+        'Secondary nitrogen (at atom ID)': 'Secondary nitrogen',
+        'pKa_25': 'pKa at 25 °C',
+        'Base64 SVG': 'Structure',
+        'base64_svg': 'Structure',
+        'molecule_image_base64': 'Structure',
+        'Ground Truth': 'Ground Truth', // Explicitly handle Ground Truth
+        // Add the specific columns you mentioned
+        '2° amine w pKa > 9.5': '2° amine w pKa > 9.5',
+        '3° amine w pKa > 9.5': '3° amine w pKa > 9.5',
+      }
+    } else if (type === 'gat') {
+      return {
+        'Is Nitrostable?': 'Is N nitrosatable?',
+        'Structure': 'Structure',
+        'Name': 'Name',
+        'Ground Truth': 'Ground Truth',
+      }
     }
+    return {}
   }
 
   const getColumnsToRemove = () => {
@@ -97,7 +110,7 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
   }
 
   const transformColumnHeader = (key: string) => {
-    const transformations = getColumnHeaderTransformations()
+    const transformations = getColumnHeaderTransformations(resultType)
     const columnsToRemove = getColumnsToRemove()
     
     if (columnsToRemove.includes(key)) {
@@ -137,22 +150,53 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
     })
   }, [data, resultType])
 
+  // Helper function to find the best matching key for a given desired column name
+  const findMatchingKey = (desiredKey: string, availableKeys: string[]): string | null => {
+    // First try exact match
+    if (availableKeys.includes(desiredKey)) {
+      return desiredKey
+    }
+    
+    // Try case-insensitive match
+    const lowerDesired = desiredKey.toLowerCase()
+    const exactMatch = availableKeys.find(key => key.toLowerCase() === lowerDesired)
+    if (exactMatch) {
+      return exactMatch
+    }
+    
+    // Try partial matches (for cases where keys might have slight variations)
+    const partialMatch = availableKeys.find(key => 
+      key.toLowerCase().includes(lowerDesired) || lowerDesired.includes(key.toLowerCase())
+    )
+    if (partialMatch) {
+      return partialMatch
+    }
+    
+    return null
+  }
+
   useEffect(() => {
     if (processedData && processedData.length > 0) {
       const allKeys = Object.keys(processedData[0])
+      
+      // Debug: Log all available keys
+      console.log('Available data keys:', allKeys)
+      
       let initialVisibility: Record<string, boolean> = {}
 
       if (resultType === 'rule-based') {
-        const defaultVisibleKeys = ['name', 'score', 'likelihood', 'molecule_image_base64', 'base64_svg', 'Ground Truth'] // Include Ground Truth
+        const defaultVisibleKeys = ['name', 'score', 'likelihood', 'molecule_image_base64', 'base64_svg', 'Ground Truth']
         initialVisibility = allKeys.reduce((acc, key) => {
-          acc[key] = defaultVisibleKeys.includes(key.toLowerCase()) || defaultVisibleKeys.includes(key)
+          acc[key] = defaultVisibleKeys.some(visibleKey => 
+            key.toLowerCase() === visibleKey.toLowerCase()
+          )
           return acc
         }, {} as Record<string, boolean>)
       } else {
         initialVisibility = allKeys.reduce((acc, key) => {
-          acc[key] = true
-          return acc
-        }, {} as Record<string, boolean>)
+          acc[key] = key.toLowerCase() !== 'smiles' && (key !== 'Ground Truth' || hasGroundTruthColumn);
+          return acc;
+        }, {} as Record<string, boolean>);
       }
 
       setColumnVisibility(initialVisibility)
@@ -191,71 +235,87 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
       return []
     }
 
-    const keys = Object.keys(processedData[0])
+    const availableKeys = Object.keys(processedData[0])
+    console.log('Available keys for column mapping:', availableKeys)
+    
     let baseColumns: ColDef[] = []
 
     // Define the desired column order based on resultType
     if (resultType === 'gat') {
       // GAT method column order
-      const gatOrder = ['SMILES', 'Name', 'Structure', 'Ground Truth', 'Is Nitrostable?'];
-      gatOrder.forEach(key => {
-        if (keys.includes(key)) {
+      let gatOrder = ['Structure', 'Name', 'SMILES', 'Ground Truth', 'Is Nitrostable?'];
+      if (!hasGroundTruthColumn) {
+        gatOrder = gatOrder.filter(col => col !== 'Ground Truth');
+      }
+      
+      gatOrder.forEach(desiredKey => {
+        const actualKey = findMatchingKey(desiredKey, availableKeys)
+        if (actualKey) {
           baseColumns.push({
-            field: key,
+            field: actualKey, // Use the actual key from data
             sortable: true,
             filter: true,
             resizable: true,
             minWidth: 100,
-            hide: !columnVisibility[key],
-            tooltipField: key,
+            hide: !columnVisibility[actualKey],
+            tooltipField: actualKey,
             headerTooltip: "Drag to resize column",
-            headerName: transformColumnHeader(key) ?? key,
+            headerName: transformColumnHeader(actualKey) ?? actualKey,
             cellClass: 'custom-cell',
             headerClass: 'custom-header',
             autoHeight: true,
             wrapText: true,
             valueFormatter: params => params.value || '',
             cellStyle: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-            ...(key.toLowerCase() === 'structure' && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
-            ...(key.toLowerCase().includes('nitrostable') && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
+            ...(actualKey.toLowerCase() === 'structure' && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
+            ...(actualKey.toLowerCase().includes('nitrostable') && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
           });
         }
       });
     } else {
-      // Rule-based method column order
-      const ruleBasedOrder = [ 'Name', 'Score', 'Ground Truth','Likelihood', 'Molecule Image Base64'];
-      ruleBasedOrder.forEach(key => {
-        if (keys.includes(key)) {
+      // Rule-based method column order - use exact keys from data
+      const ruleBasedOrder = ['Name', 'Score', 'Ground Truth', 'Likelihood', 'Molecule Image Base64'];
+      
+      ruleBasedOrder.forEach(desiredKey => {
+        const actualKey = findMatchingKey(desiredKey, availableKeys)
+        if (actualKey) {
+          console.log(`Mapping desired key "${desiredKey}" to actual key "${actualKey}"`)
           baseColumns.push({
-            field: key,
+            field: actualKey, // Use the actual key from data
             sortable: true,
             filter: true,
             resizable: true,
             minWidth: 100,
-            hide: !columnVisibility[key],
-            tooltipField: key,
+            hide: !columnVisibility[actualKey],
+            tooltipField: actualKey,
             headerTooltip: "Drag to resize column",
-            headerName: transformColumnHeader(key) ?? key,
+            headerName: transformColumnHeader(actualKey) ?? actualKey,
             cellClass: 'custom-cell',
             headerClass: 'custom-header',
             autoHeight: true,
             wrapText: true,
-            valueFormatter: params => params.value || '',
+            valueFormatter: params => (params.value === null || params.value === undefined || params.value === '') ? '' : String(params.value),
             cellStyle: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-            ...(key.toLowerCase().includes('base64') && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
+            ...(actualKey.toLowerCase().includes('base64') && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
           });
         }
       });
     }
 
-    // Add any remaining columns not explicitly ordered (optional)
-    const remainingKeys = keys.filter(key => !baseColumns.some(col => col.field === key));
+    // Add any remaining columns not explicitly ordered
+    const processedKeys = baseColumns.map(col => col.field)
+    const remainingKeys = availableKeys.filter(key => !processedKeys.includes(key));
+    
+    console.log('Adding remaining keys:', remainingKeys)
+    
     remainingKeys.forEach(key => {
       const transformedHeader = transformColumnHeader(key);
       if (transformedHeader === null) return;
 
+      console.log(`Adding remaining column: ${key} with header: ${transformedHeader}`)
+      
       baseColumns.push({
-        field: key,
+        field: key, // Use the actual key from data
         sortable: true,
         filter: true,
         resizable: true,
@@ -277,6 +337,8 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
       });
     });
 
+    console.log('Final column definitions:', baseColumns.map(col => ({ field: col.field, headerName: col.headerName })))
+    
     return baseColumns;
   }, [processedData, columnVisibility, resultType])
 
@@ -385,7 +447,7 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
           animateRows={true}
           rowSelection="multiple"
           headerHeight={48}
-          suppressMovableColumns={false}
+          suppressMovableColumns={true}
           onFirstDataRendered={(params) => {
             params.api.sizeColumnsToFit()
           }}
@@ -629,4 +691,3 @@ export function DataTable({ data, resultType = 'rule-based' }: DataTableProps) {
     </div>
   )
 }
-
