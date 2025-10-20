@@ -119,17 +119,17 @@ export function FileUpload({ onFileUpload, selectedModel }: FileUploadProps) {
     if (isSingleSMILES) {
       if (selectedModel === "rule-based") {
         csvContent = `Name,SMILES,Likelihood,pKa_25\nAcetohexamide,CC(=O)c1ccc(cc1)S(=O)(=O)NC(=O)NC2CCCCC2,-6,6`
-        fileName = "Sample_file.csv"
+        fileName = "sampleFile.csv"
       } else if (selectedModel === "gat") {
         csvContent = `Name,SMILES\nAntipyrine,CN1N(C(=O)C=C1C)c2ccccc2`
-        fileName = "sample_file.csv"
+        fileName = "sampleFile.csv"
       } else {
         setError("Please select a model (rule-based or gat) to try a sample")
         return
       }
     } else {
       try {
-        const sampleFilePath = "/Sample_file.csv"
+        const sampleFilePath = "/sampleFile.csv"
         const response = await fetch(sampleFilePath)
         if (!response.ok) throw new Error("Failed to fetch sample CSV")
         csvContent = await response.text()
@@ -202,12 +202,27 @@ export function FileUpload({ onFileUpload, selectedModel }: FileUploadProps) {
 
   return (
     <div className="space-y-2">
+      <div className="flex">
       <Button
         onClick={handleTrySample}
-        className="w-full mb-2 bg-green-100 hover:bg-green-200 text-black"
+        className="w-1/2 mb-2 mr-2 bg-green-100 hover:bg-green-200 text-black text-xs"
       >
         {selectedFile ? "Remove Sample" : "Try Sample"}
       </Button>
+      <Button
+        onClick={() => {
+          const link = document.createElement("a");
+          link.href = "/sampleFile.csv";
+          link.download = "sampleFile.csv";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }}
+        className="w-1/2 mb-2 ml-2 bg-blue-100 hover:bg-blue-200 text-black text-xs"
+      >
+        Download Sample
+      </Button>
+      </div>
       <div
         className={cn(
           "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",

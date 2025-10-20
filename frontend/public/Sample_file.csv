@@ -1,7 +1,0 @@
-Name,SMILES,pKa_25,Ground Truth
-N-Phenyl-p-phenylenediamine,C1=CC=C(C=C1)NC2=CC=C(C=C2)N,5.2,Nitrosatable
-p-Methylaminophenol,CNC1=CC=C(C=C1)O,5.9,Nitrosatable
-6-Methoxy-2-methylamino-3-aminopyridine HCl,CNC1=C(C=CC(=N1)OC)N.Cl.Cl,9.8,Nitrosatable
-Sodium Methyl Lauroyl Taurate,CCCCCCCCCCCC(=O)N(C)CCS(=O)(=O)[O-].[Na+],1.42,Non-nitrosable
-Cocamidopropyl Betaine,CCCCCCCCCCCC(=O)NCCC[N+](C)(C)CC(=O)[O-].[Cl-],1.8,Non-nitrosable
-Di(hydrogenated tallow)dimethylammonium chloride,[Cl-].C(CCCCC[N+](C)(CCCCCCCCCCCCCCCCCC)C)CCCCCCCCCCCC,1,Non-nitrosable

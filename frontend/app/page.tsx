@@ -199,7 +199,7 @@ export default function ChemicalPipelinePage() {
             const newRow: { [key: string]: any } = {}
             for (const key in row) {
               const value = row[key]
-              if (key.toLowerCase().includes('amine') || key.toLowerCase().includes('structure') || key.toLowerCase().includes('smile')) {
+              if (key.toLowerCase().includes('structure') || key.toLowerCase().includes('smile')) {
                 newRow[key] = value
               } else if (typeof value === 'string' && !isNaN(parseFloat(value)) && isFinite(value as any)) {
                 newRow[key] = parseFloat(value)

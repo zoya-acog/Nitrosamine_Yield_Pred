@@ -1,6 +1,3 @@
-
-
-
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -41,14 +38,25 @@ function ImageModal({ isOpen, imageSrc, onClose }: ImageModalProps) {
       style={{ backgroundColor: 'rgba(71, 85, 105, 0.9)' }}
       onClick={onClose}
     >
-      <div className="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-lg shadow-2xl">
+      <div className="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-lg shadow-2xl bg-white">
         <button
           onClick={onClose}
-          className="absolute top-2 right-2 z-10 bg-white bg-opacity-80 hover:bg-opacity-100 rounded-full p-2 transition-all duration-200"
-          style={{ color: '#475569' }}
+          className="absolute top-3 right-3 z-10 bg-white rounded-full p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 shadow-md transition-all"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M18 6L6 18M6 6L18 18"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
         <img
@@ -74,6 +82,10 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
   const [modalImage, setModalImage] = useState<string>("")
   const [isModalOpen, setIsModalOpen] = useState(false)
 
+  useEffect(() => {
+    console.log("DataTable received data:", data);
+  }, [data]);
+
   const getColumnHeaderTransformations = (type: 'rule-based' | 'gat'): { [key: string]: string } => {
     if (type === 'rule-based') {
       return {
@@ -98,7 +110,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
         'Is Nitrostable?': 'Is N nitrosatable?',
         'Structure': 'Structure',
         'Name': 'Name',
-        'Ground Truth': 'Ground Truth',
+        'Ground Truth': 'Ground Truth'
       }
     }
     return {}
@@ -141,13 +153,15 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     
     const columnsToRemove = getColumnsToRemove()
     
-    return data.map(row => {
+    const result = data.map(row => {
       const newRow = { ...row }
       columnsToRemove.forEach(column => {
         delete newRow[column]
       })
       return newRow
     })
+    console.log("Processed data:", result);
+    return result;
   }, [data, resultType])
 
   // Helper function to find the best matching key for a given desired column name
@@ -258,7 +272,6 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
             resizable: true,
             minWidth: 100,
             hide: !columnVisibility[actualKey],
-            tooltipField: actualKey,
             headerTooltip: "Drag to resize column",
             headerName: transformColumnHeader(actualKey) ?? actualKey,
             cellClass: 'custom-cell',
@@ -287,14 +300,17 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
             resizable: true,
             minWidth: 100,
             hide: !columnVisibility[actualKey],
-            tooltipField: actualKey,
             headerTooltip: "Drag to resize column",
             headerName: transformColumnHeader(actualKey) ?? actualKey,
             cellClass: 'custom-cell',
             headerClass: 'custom-header',
             autoHeight: true,
             wrapText: true,
-            valueFormatter: params => (params.value === null || params.value === undefined || params.value === '') ? '' : String(params.value),
+            valueFormatter: params => {
+              if (params.value === 0) return "0.0";
+              if (params.value === null || params.value === undefined || params.value === "") return "";
+              return String(params.value);
+            },
             cellStyle: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
             ...(actualKey.toLowerCase().includes('base64') && { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 }),
           });
@@ -321,14 +337,17 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
         resizable: true,
         minWidth: 100,
         hide: !columnVisibility[key],
-        tooltipField: key,
         headerTooltip: "Drag to resize column",
         headerName: transformedHeader,
         cellClass: 'custom-cell',
         headerClass: 'custom-header',
         autoHeight: true,
         wrapText: true,
-        valueFormatter: params => (params.value === null || params.value === undefined) ? '' : String(params.value),
+        valueFormatter: params => {
+          if (params.value === 0) return "0.0";
+          if (params.value === null || params.value === undefined || params.value === "") return "";
+          return String(params.value);
+        },
         cellStyle: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
         ...(key.toLowerCase().includes('structure') ? { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 } : {}),
         ...(key.toLowerCase().includes('base64_svg') ? { cellRenderer: EnhancedHtmlCellRenderer, minWidth: 200 } : {}),
