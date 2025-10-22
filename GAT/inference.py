@@ -456,40 +456,27 @@ class GATNet(torch.nn.Module):
         return self.lin(x)    
 
 def mol_image_with_labels(mol, highlight_atoms, nitrogen_indices):
-    """Generate SVG image for molecule with highlighted atoms and labeled nitrogens."""
+    """Generate base64 encoded image for molecule."""
     try:
-        # Ensure molecule is valid
         if mol is None:
-            logger.warning(f"Invalid molecule provided to mol_image_with_labels")
+            logger.warning("Invalid molecule provided to mol_image_with_labels")
             return None
         
-        # Compute 2D coordinates
         Chem.rdDepictor.Compute2DCoords(mol)
         
-        # Create SVG drawer
-        drawer = rdMolDraw2D.MolDraw2DSVG(200, 150)  # Match size with rule-based
-        draw_options = drawer.drawOptions()
-        draw_options.addAtomIndices = True
-        draw_options.padding = 0.2
+        drawer = rdMolDraw2D.MolDraw2DCairo(350, 350)
+        opts = drawer.drawOptions()
+        opts.addAtomIndices = True
         
-        # Add custom labels for nitrogen atoms
-        for idx in nitrogen_indices:
-            draw_options.atomLabels[idx] = f'N{idx}'
-        
-        # Draw molecule with highlighted atoms
         drawer.DrawMolecule(mol, highlightAtoms=highlight_atoms)
         drawer.FinishDrawing()
         
-        # Get SVG text
-        svg = drawer.GetDrawingText().replace('svg:', '')
-        
-        # Encode to base64
-        base64_svg = base64.b64encode(svg.encode('utf-8')).decode('utf-8')
-        logger.info(f"Generated SVG for molecule with {len(highlight_atoms)} highlighted atoms")
-        return base64_svg
+        img_b64 = base64.b64encode(drawer.GetDrawingText()).decode('utf-8')
+        logger.info(f"Generated image for molecule with {len(highlight_atoms)} highlighted atoms")
+        return img_b64
     
     except Exception as e:
-        logger.error(f"Failed to generate SVG for molecule: {e}")
+        logger.error(f"Failed to generate image for molecule: {e}")
         return None
 
 def predict_and_visualize(input_csv, model_path, output_csv=None, save_html_path=None):
@@ -562,7 +549,7 @@ def predict_and_visualize(input_csv, model_path, output_csv=None, save_html_path
         n_true = data.y[n_indices] if hasattr(data, 'y') and data.y is not None and len(data.y) == data.x.size(0) else None
 
         highlight_atoms = [i for i, p in zip(n_indices.tolist(), n_preds.tolist()) if p == 1]
-        img_html = mol_image_with_labels(mol, highlight_atoms=highlight_atoms, nitrogen_indices=n_indices.tolist())
+        img_b64 = mol_image_with_labels(mol, highlight_atoms=highlight_atoms, nitrogen_indices=n_indices.tolist())
 
         for j, (i, pred, prob) in enumerate(zip(n_indices.tolist(), n_preds.tolist(), n_probs.tolist())):
             record = {
@@ -571,7 +558,7 @@ def predict_and_visualize(input_csv, model_path, output_csv=None, save_html_path
                 "N_Atom_Index": i,
                 "Pred_Label": int(pred),
                 "Pred_Prob": round(float(prob), 4),
-                "Structure": img_html
+                "molecule_image_base64": img_b64
             }
             if n_true is not None:
                 record["True_Label"] = int(n_true[j].item())
@@ -584,38 +571,33 @@ def predict_and_visualize(input_csv, model_path, output_csv=None, save_html_path
 
     def format_nitrogen_info(subdf):
         return "<br>".join([
-            f"N-{row.N_Atom_Index} : " +
+            f"N-{row.N_Atom_Index}: " +
             (f"True={label_class(row.True_Label)}, " if 'True_Label' in row else "") +
             f"Pred={label_class(row.Pred_Label)}, Confidence={row.Pred_Prob * 100:.0f}%"
             for _, row in subdf.iterrows()
         ])
 
-    grouped_df = result_df.groupby(["Name", "SMILES", "Structure"]).apply(format_nitrogen_info).reset_index(name="Is Nitrostable?")
+    def nitrosatable_check_excel(subdf):
+        return "\n".join([
+            f"N-{row.N_Atom_Index}: " +
+            (f"True={label_class(row.True_Label)}, " if 'True_Label' in row else "") +
+            f"Pred={label_class(row.Pred_Label)}, Confidence={row.Pred_Prob * 100:.0f}%"
+            for _, row in subdf.iterrows()
+        ])
+
+    grouped_df = result_df.groupby(["Name", "SMILES", "molecule_image_base64"]).apply(format_nitrogen_info).reset_index(name="Is N-nitrosatable?")
     
-    # Reorder and rename columns for final output
     final_df = grouped_df.rename(columns={
         "Name": "Name",
         "SMILES": "SMILES",
-        "Structure": "Structure",
-        "Is Nitrostable?": "Is Nitrostable?"
+        "molecule_image_base64": "molecule_image_base64",
+        "Is N-nitrosatable?": "predictions"
     })
-    
-    # Ensure the desired order: Structure, Name, Ground Truth, Is Nitrostable?
-    # Ground Truth will be merged in the frontend, so we ensure its place here.
-    # We'll add a placeholder column for 'Ground Truth' which will be filled by the frontend.
-    desired_columns = ["Structure", "Name", "SMILES", "Ground Truth", "Is Nitrostable?"]
-    
-    # Add missing columns with empty string as default, then reorder
-    for col in desired_columns:
-        if col not in final_df.columns:
-            final_df[col] = ""
-            
-    final_df = final_df[desired_columns]
 
     if output_csv:
         if os.path.dirname(output_csv):
             os.makedirs(os.path.dirname(output_csv), exist_ok=True)
-        final_df.to_csv(output_csv, index=False, quoting=1) # QUOTE_ALL
+        final_df.to_csv(output_csv, index=False, quoting=1)
         print(f"Saved CSV to {output_csv}")
 
     if save_html_path:
