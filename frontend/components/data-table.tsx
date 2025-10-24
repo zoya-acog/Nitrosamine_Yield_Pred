@@ -116,7 +116,6 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
   const getColumnHeaderTransformations = (type: 'rule-based' | 'gat' | 'rule-based-step1'): { [key: string]: string } => {
     if (type === 'rule-based-step1') {
       return {
-        'pKa_25': 'pKa at 25 °C',
         'Base64 SVG': 'Structure',
         'base64_svg': 'Structure',
         'molecule_image_base64': 'Structure',
@@ -227,7 +226,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
       let initialVisibility: Record<string, boolean> = {}
 
       if (resultType === 'rule-based-step1') {
-        const defaultVisibleKeys = ['molecule_image_base64', 'pKa_25']
+        const defaultVisibleKeys = ['molecule_image_base64']
         initialVisibility = allKeys.reduce((acc, key) => {
           acc[key] = defaultVisibleKeys.some(visibleKey => 
             key.toLowerCase() === visibleKey.toLowerCase()
@@ -295,7 +294,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     let baseColumns: ColDef[] = []
 
     if (resultType === 'rule-based-step1') {
-      const step1Order = ['molecule_image_base64', 'pKa_25'];
+      const step1Order = ['molecule_image_base64']; // Removed 'pKa_25'
       
       step1Order.forEach(desiredKey => {
         const actualKey = findMatchingKey(desiredKey, availableKeys)
@@ -383,7 +382,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
 
     if (resultType === 'rule-based-step1') {
       const pkaColDef: ColDef = {
-        headerName: "pKa > 9.5?",
+        headerName: "Select N with pKa >9.5 at 25 °C?",
         field: "pkaToggle",
         cellRenderer: (params: any) => {
           const id = `${params.data.SMILES}_${params.data.Nitrogen_Index}`;
@@ -694,14 +693,14 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
               'Export to Excel'
             )}
           </Button>
-          {resultType === 'rule-based-step1' && (
+          {/* {resultType === 'rule-based-step1' && (
             <Button
               onClick={handleSubmitPka}
               className="px-3 py-1 text-sm bg-blue-500 hover:bg-blue-600 text-white"
             >
               Submit pKa Inputs
             </Button>
-          )}
+          )} */}
         </div>
       </div>
       <div className="ag-theme-alpine-custom w-full h-[600px] border rounded-xl shadow-lg overflow-hidden">
