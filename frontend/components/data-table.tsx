@@ -119,6 +119,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
         'Base64 SVG': 'Structure',
         'base64_svg': 'Structure',
         'molecule_image_base64': 'Structure',
+        'Name': 'Name',
       }
     } else if (type === 'rule-based') {
       return {
@@ -226,7 +227,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
       let initialVisibility: Record<string, boolean> = {}
 
       if (resultType === 'rule-based-step1') {
-        const defaultVisibleKeys = ['molecule_image_base64']
+        const defaultVisibleKeys = ['Name', 'molecule_image_base64']
         initialVisibility = allKeys.reduce((acc, key) => {
           acc[key] = defaultVisibleKeys.some(visibleKey => 
             key.toLowerCase() === visibleKey.toLowerCase()
@@ -294,7 +295,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     let baseColumns: ColDef[] = []
 
     if (resultType === 'rule-based-step1') {
-      const step1Order = ['molecule_image_base64']; // Removed 'pKa_25'
+      const step1Order = ['Name', 'molecule_image_base64']; 
       
       step1Order.forEach(desiredKey => {
         const actualKey = findMatchingKey(desiredKey, availableKeys)
@@ -382,7 +383,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
 
     if (resultType === 'rule-based-step1') {
       const pkaColDef: ColDef = {
-        headerName: "Select N with pKa >9.5 at 25 °C?",
+        headerName: "Is pKa of N (at 25 °C)>9.5 ?",
         field: "pkaToggle",
         cellRenderer: (params: any) => {
           const id = `${params.data.SMILES}_${params.data.Nitrogen_Index}`;
@@ -741,7 +742,7 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
           --ag-selected-row-background-color: #dbeafe;
           --ag-border-color: #e2e8f0;
           --ag-header-height: 48px;
-          --ag-row-height: 200px;
+          --ag-row-height: 250px;
           --ag-font-size: 14px;
           --ag-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
           --ag-cell-horizontal-padding: 16px;

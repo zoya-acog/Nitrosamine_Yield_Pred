@@ -49,3 +49,4 @@ images/
 # Next.js frontend
 frontend/node_modules/
 frontend/.next/
+node_modules/
