@@ -130,7 +130,6 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
         'Aromatic dialkyl tertiary amine': 'Aromatic ring bonded to tertiary amine (N-alkyl)',
         'Tertiary nitrogen (at atom ID)': 'Tertiary nitrogen',
         'Secondary nitrogen (at atom ID)': 'Secondary nitrogen',
-        'pKa_25': 'pKa at 25 °C',
         'Base64 SVG': 'Structure',
         'base64_svg': 'Structure',
         'molecule_image_base64': 'Structure',
@@ -150,8 +149,8 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
   }
 
   const getColumnsToRemove = () => {
-    if (resultType !== 'rule-based') return []
-    return ['Tertiary N with CH2-aryl group']
+    if (resultType === 'rule-based' || resultType === 'rule-based-step1') return ['Tertiary N with CH2-aryl group', 'pKa_25']
+    return []
   }
 
   const transformColumnHeader = (key: string) => {
@@ -320,7 +319,8 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
           });
         }
       });
-    } else if (resultType === 'gat') {
+    } 
+    else if (resultType === 'gat') {
       let gatOrder = ['molecule_image_base64', 'Name', 'SMILES', 'Ground Truth', 'predictions'];
       if (!hasGroundTruthColumn) {
         gatOrder = gatOrder.filter(col => col !== 'Ground Truth');
@@ -349,7 +349,8 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
           });
         }
       });
-    } else {
+    } 
+    else {
       const ruleBasedOrder = ['Name', 'Score', 'Ground Truth', 'Likelihood', 'Molecule Image Base64'];
       
       ruleBasedOrder.forEach(desiredKey => {
@@ -384,6 +385,15 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     if (resultType === 'rule-based-step1') {
       const pkaColDef: ColDef = {
         headerName: "Is pKa of N (at 25 °C)>9.5 ?",
+        headerComponent: () => (
+          <div className="flex items-center h-full">
+            <span>Is pKa of&nbsp;</span>
+            <span className="bg-red-400 rounded-full text-black w-5 h-5 flex items-center justify-center font-bold text-xs">
+              N
+            </span>
+            <span>&nbsp;(at 25 °C)&gt;9.5 ?</span>
+          </div>
+        ),
         field: "pkaToggle",
         cellRenderer: (params: any) => {
           const id = `${params.data.SMILES}_${params.data.Nitrogen_Index}`;
@@ -637,21 +647,25 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     <div className="space-y-4">
       <div className="flex justify-between items-center mb-2">
         <div className="text-sm text-gray-600">
-          Displaying results for {processedData.length} molecules
-          {resultType === 'rule-based-step1' && (
-            <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-md text-xs">
-              pka input awaited
-            </span>
-          )}
-          {resultType === 'rule-based' && (
-            <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-md text-xs">
-              Knowledge-based Model
-            </span>
-          )}
-          {resultType === 'gat' && (
-            <span className="ml-2 px-2 py-1 bg-green-100 text-green-800 rounded-md text-xs">
-              GAT Model
-            </span>
+          {resultType === 'rule-based-step1' ? (
+            <>
+              Displaying {processedData.length} {processedData.length === 1 ? 'molecule' : 'molecules'}.
+              <span className="ml-2 font-bold text-red-500"> pKa input awaited</span>
+            </>
+          ) : (
+            <>
+              Displaying results for {processedData.length} {processedData.length === 1 ? 'molecule' : 'molecules'}
+              {resultType === 'rule-based' && (
+                <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-md text-xs">
+                  Knowledge-based Model
+                </span>
+              )}
+              {resultType === 'gat' && (
+                <span className="ml-2 px-2 py-1 bg-green-100 text-green-800 rounded-md text-xs">
+                  GAT Model
+                </span>
+              )}
+            </>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -963,4 +977,3 @@ export function DataTable({ data, resultType = 'rule-based', hasGroundTruthColum
     </div>
   )
 }
-

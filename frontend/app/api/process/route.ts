@@ -10,7 +10,16 @@ export async function POST(request: NextRequest) {
     const file = formData.get("file") as File
     const model = formData.get("model") as string
 
+    console.log("=== API PROCESS DEBUG ===")
+    console.log("FormData entries:")
+    for (const [key, value] of formData.entries()) {
+      console.log(`  ${key}:`, value instanceof File ? `File(${value.name}, ${value.size} bytes)` : value)
+    }
+    console.log("File:", file ? `File(${file.name}, ${file.size} bytes)` : "null")
+    console.log("Model:", model)
+
     if (!file || !model) {
+      console.log("ERROR: Missing file or model parameter")
       return NextResponse.json({ error: "File and model are required" }, { status: 400 })
     }
 
@@ -19,18 +28,25 @@ export async function POST(request: NextRequest) {
     await mkdir(outputDir, { recursive: true })
     const tempFilePath = join(outputDir, file.name)
 
+    console.log("Writing file to:", tempFilePath)
     const fileBuffer = Buffer.from(await file.arrayBuffer())
     await writeFile(tempFilePath, fileBuffer)
 
-    // Parse input CSV to extract Ground Truth column
+    // Parse input CSV to extract Ground Truth column and debug content
     let groundTruthMap = new Map<string, string>()
     let hasGroundTruthColumn = false;
     const fileText = await readFile(tempFilePath, "utf-8")
+    console.log("Input CSV content:")
+    console.log(fileText)
+
     const inputLines = fileText.trim().split('\n')
+    console.log("Input CSV lines:", inputLines.length)
     if (inputLines.length > 0) {
       const header = parseCSVLine(inputLines[0])
+      console.log("CSV Header:", header)
       const smilesIndex = header.indexOf('SMILES')
       const groundTruthIndex = header.indexOf('Ground Truth')
+      console.log("SMILES index:", smilesIndex, "Ground Truth index:", groundTruthIndex)
       if (smilesIndex !== -1 && groundTruthIndex !== -1) {
         hasGroundTruthColumn = true;
         for (let i = 1; i < inputLines.length; i++) {
@@ -49,9 +65,20 @@ export async function POST(request: NextRequest) {
     let outputFilePath: string
     const pythonBin = "/app/venv/bin/python"
 
+    // Check if this is step 3 (contains pKa values) by looking at the CSV content
+    const isStep3 = fileText.includes('pKa_25') && !fileText.includes('Nitrogen_Index')
+    console.log("Is Step 3 (with pKa):", isStep3)
+
     if (model === "rule-based") {
-      outputFilePath = join(outputDir, "rule_based_predictions.csv")
-      command = `${pythonBin} ${join(projectRoot, "cli.py")} rule -i ${tempFilePath} -o ${outputDir} --visualize`
+      if (isStep3) {
+        // Step 3: Process with pKa values
+        outputFilePath = join(outputDir, "final_score.csv")
+        command = `${pythonBin} ${join(projectRoot, "cli.py")} rule-step3 -i ${tempFilePath} -o ${outputDir} --visualize`
+      } else {
+        // This should not happen for /api/process - step 1 goes to /api/visualize
+        outputFilePath = join(outputDir, "rule_based_predictions.csv")
+        command = `${pythonBin} ${join(projectRoot, "cli.py")} rule -i ${tempFilePath} -o ${outputDir} --visualize`
+      }
     } else if (model === "gat") {
       outputFilePath = join(outputDir, "gat_predictions.csv")
       command = `${pythonBin} ${join(projectRoot, "cli.py")} gat -i ${tempFilePath} -m ${join(projectRoot, "os_duplicate_model.pt")} -o ${outputDir}`
@@ -60,19 +87,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid model selected" }, { status: 400 })
     }
 
-    console.log(`Executing command: ${command}`)
+    console.log(`=== EXECUTING PYTHON SCRIPT ===`)
+    console.log(`Command: ${command}`)
+    console.log(`Working directory: ${projectRoot}`)
+    console.log(`Input file exists: ${tempFilePath}`)
+
     await new Promise<void>((resolve, reject) => {
       exec(command, { cwd: projectRoot }, (error, stdout, stderr) => {
+        console.log(`=== SCRIPT EXECUTION RESULTS ===`)
+        console.log(`Exit code: ${error?.code || 'success'}`)
+        console.log(`Script stdout: ${stdout}`)
+        console.log(`Script stderr: ${stderr}`)
+
         if (error) {
-          console.error(`exec error: ${error}`)
-          console.error(`Script stdout: ${stdout}`)
-          console.error(`Script stderr: ${stderr}`)
+          console.error(`=== SCRIPT EXECUTION FAILED ===`)
+          console.error(`Error message: ${error.message}`)
+          console.error(`Error code: ${error.code}`)
           unlink(tempFilePath).catch(console.error)
-          reject(new Error(`Script execution failed: ${stderr}`))
+          reject(new Error(`Script execution failed (code ${error.code}): ${stderr || stdout}`))
           return
         }
-        console.log(`Script stdout: ${stdout}`)
-        console.error(`Script stderr: ${stderr}`)
+
+        console.log(`=== SCRIPT EXECUTION SUCCEEDED ===`)
         resolve()
       })
     })
